@@ -13,10 +13,11 @@ public enum GameState
 public class GameManager : MonoBehaviour
 {
     public GameState state = GameState.Playing;
+    public string mainMenuSceneName = "MainMenu"; // must be the same as the scene file name
 
     GUIStyle titleStyle;
     GUIStyle buttonStyle;
-    bool restarting = false;
+    bool leaving = false;
 
     void Start()
     {
@@ -33,7 +34,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        // test key for the draft: F3 = show the win screen
+        // test key (editor only): F3 = show the win screen
         if (DevKeys.Enabled && kb.f3Key.wasPressedThisFrame)
         {
             Win();
@@ -51,6 +52,7 @@ public class GameManager : MonoBehaviour
         state = GameState.Won;
         Time.timeScale = 0; // pause the game
         Debug.Log("You win");
+
         AudioManager am = FindFirstObjectByType<AudioManager>();
         if (am != null)
         {
@@ -69,6 +71,7 @@ public class GameManager : MonoBehaviour
         state = GameState.Lost;
         Time.timeScale = 0; // pause the game
         Debug.Log("You lose");
+
         AudioManager am = FindFirstObjectByType<AudioManager>();
         if (am != null)
         {
@@ -76,34 +79,46 @@ public class GameManager : MonoBehaviour
         }
     }
 
+    // lose screen button: load the game scene again (everything starts from wave 1)
     public void Restart()
     {
-        // already restarting = ignore extra clicks
-        if (restarting)
+        LoadSceneAfterClick(SceneManager.GetActiveScene().name);
+    }
+
+    // win screen button: go back to the main menu
+    public void GoToMainMenu()
+    {
+        LoadSceneAfterClick(mainMenuSceneName);
+    }
+
+    // play the click sound, wait a moment, then load the scene
+    void LoadSceneAfterClick(string sceneName)
+    {
+        // already leaving = ignore extra clicks
+        if (leaving)
         {
             return;
         }
-        restarting = true;
+        leaving = true;
 
-        // [1] play the click sound
         AudioManager am = FindFirstObjectByType<AudioManager>();
         if (am != null)
         {
             am.PlayClick();
         }
 
-        // [2] wait a moment, then load the scene (the scene load destroys the AudioManager and cuts the sound)
-        StartCoroutine(RestartAfterDelay());
+        // the scene load destroys the AudioManager and cuts the sound, so wait first
+        StartCoroutine(LoadAfterDelay(sceneName));
     }
 
-    IEnumerator RestartAfterDelay()
+    IEnumerator LoadAfterDelay(string sceneName)
     {
         // WaitForSecondsRealtime still works when Time.timeScale is 0
         yield return new WaitForSecondsRealtime(0.25f);
 
-        // unpause, then load the same scene again (everything starts from wave 1)
+        // unpause, then load the scene
         Time.timeScale = 1;
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        SceneManager.LoadScene(sceneName);
     }
 
     // draw a solid color rectangle
@@ -174,10 +189,21 @@ public class GameManager : MonoBehaviour
         LockColor(titleStyle, borderColor);
         GUI.Label(new Rect(x, y + 25, boxW, 80), title, titleStyle);
 
-        // [5] restart button
-        if (GUI.Button(new Rect(x + 100, y + 135, 220, 60), "Restart", buttonStyle))
+        // [5] button: win = Main Menu, lose = Restart
+        Rect buttonRect = new Rect(x + 100, y + 135, 220, 60);
+        if (state == GameState.Won)
         {
-            Restart();
+            if (GUI.Button(buttonRect, "Main Menu", buttonStyle))
+            {
+                GoToMainMenu();
+            }
+        }
+        else
+        {
+            if (GUI.Button(buttonRect, "Restart", buttonStyle))
+            {
+                Restart();
+            }
         }
     }
 }
